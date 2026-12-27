@@ -1,0 +1,70 @@
+services:
+  router-1:
+    image: quay.io/frrouting/frr:${FRR_VERSION:-10.3.1}
+    container_name: router-1
+    privileged: true
+    networks:
+      lab-network:
+        ipv4_address: 10.10.10.11
+    volumes:
+      - ./frr-config/router-1:/etc/frr
+
+  router-2:
+    image: quay.io/frrouting/frr:${FRR_VERSION:-10.3.1}
+    container_name: router-2
+    privileged: true
+    networks:
+      lab-network:
+        ipv4_address: 10.10.10.12
+    volumes:
+      - ./frr-config/router-2:/etc/frr
+
+  router-3:
+    image: quay.io/frrouting/frr:${FRR_VERSION:-10.3.1}
+    container_name: router-3
+    privileged: true
+    networks:
+      lab-network:
+        ipv4_address: 10.10.10.13
+    volumes:
+      - ./frr-config/router-3:/etc/frr
+
+  edge-firewall:
+    image: mirror.gcr.io/library/alpine:3.21
+    container_name: edge-firewall
+    privileged: true
+    networks:
+      lab-network:
+        ipv4_address: 10.10.10.254
+    command: sh -c "apk add --no-cache iptables iproute2 && tail -f /dev/null"
+
+  chaos-agent:
+    image: ghcr.io/healtest/chaos-agent:${AGENT_VERSION:-latest}
+    container_name: sandbox-chaos-agent
+    privileged: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      lab-network:
+        ipv4_address: 10.10.10.10
+    restart: unless-stopped
+    environment:
+      - AGENT_NAME=${HEALTEST_AGENT_NAME:-router-1-probe}
+      - C2_URL=${HEALTEST_C2_URL:-ws://host.docker.internal:8080/ws/agent}
+      - C2_API_KEY=${HEALTEST_API_KEY:?Set HEALTEST_API_KEY in .env}
+      - TARGET_IP=${HEALTEST_TARGET_IP:-10.10.10.254}
+      - ALLOW_INSECURE_WS=${ALLOW_INSECURE_WS:-true}
+      - CA_CERT_PATH=${CA_CERT_PATH:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - router-1
+      - router-2
+      - router-3
+
+networks:
+  lab-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.10.0/24
