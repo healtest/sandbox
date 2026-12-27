@@ -1,0 +1,73 @@
+name: Sandbox CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Shellcheck, Compose & Multi-Arch Manifests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run shellcheck on sandbox scripts
+        run: shellcheck run-lab.sh verify-lab.sh reset-lab.sh telemetry.sh
+
+      - name: Validate docker compose configuration and registry hygiene
+        env:
+          HEALTEST_API_KEY: ci-test
+        run: |
+          set -euo pipefail
+          docker compose config > /tmp/compose-rendered.yml
+
+          if grep -Eq 'context:.*chaos-agent' /tmp/compose-rendered.yml; then
+            echo "Error: docker-compose.yml must not reference a local ../chaos-agent build context" >&2
+            exit 1
+          fi
+
+          images=$(docker compose config --images | sort -u)
+          echo "Resolved Compose images:"
+          printf '%s\n' "$images"
+
+          while IFS= read -r img; do
+            [ -z "$img" ] && continue
+            if ! printf '%s\n' "$img" | grep -Eq '^(quay\.io|mirror\.gcr\.io|ghcr\.io)/'; then
+              echo "Error: image '$img' uses an unauthenticated docker.io or unapproved registry" >&2
+              exit 1
+            fi
+          done <<< "$images"
+
+      - name: Verify multi-arch (linux/amd64 + linux/arm64) image manifests
+        env:
+          HEALTEST_API_KEY: ci-test
+        run: |
+          set -euo pipefail
+          images=$(docker compose config --images | sort -u)
+
+          while IFS= read -r img; do
+            [ -z "$img" ] && continue
+            echo "Inspecting multi-arch manifest for $img..."
+            if ! manifest=$(docker buildx imagetools inspect "$img" 2>&1); then
+              if printf '%s\n' "$img" | grep -q '^ghcr\.io/healtest/'; then
+                echo "::warning::Manifest for $img not yet published; skipping until first GHCR release."
+                continue
+              fi
+              echo "Error: failed to inspect manifest for $img" >&2
+              printf '%s\n' "$manifest" >&2
+              exit 1
+            fi
+
+            if ! printf '%s\n' "$manifest" | grep -q 'linux/amd64' || ! printf '%s\n' "$manifest" | grep -q 'linux/arm64'; then
+              echo "Error: image $img must publish both linux/amd64 and linux/arm64 manifests" >&2
+              printf '%s\n' "$manifest" >&2
+              exit 1
+            fi
+            echo "  PASS: $img supports linux/amd64 and linux/arm64"
+          done <<< "$images"
