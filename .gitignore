@@ -1,0 +1,42 @@
+# Environment Variables, Secrets & Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+
+# Local Docker Overrides & Runtime Artifacts
+docker-compose.override.yml
+compose.override.yml
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.log
+*.tmp
+
+# Go Demo App Binaries & Test Outputs
+demo-app/demo-app
+demo-app/demo-app.exe
+bin/
+dist/
+*.out
+*.test
+
+# IDEs & Operating Systems
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
+
+# Local AI Agent State
+.gemini/
+**/.impeccable/config.local.json
