@@ -15,8 +15,8 @@ echo "=========================================================="
 echo "  HealTest: Multi-Hop FRRouting Dual-Path Sandbox Demo   "
 echo "=========================================================="
 echo ""
-echo "[1/3] Starting virtual FRR mesh (router-1, router-2, router-3, edge-firewall, sandbox-chaos-agent)..."
-docker compose up -d
+echo "[1/3] Starting virtual FRR mesh (router-1, router-2, router-3, edge-firewall, demo-app, sandbox-chaos-agent)..."
+docker compose up --build -d
 
 echo ""
 echo "[2/3] Verifying BGP convergence and sandbox health..."
@@ -33,4 +33,6 @@ echo "=========================================================="
 echo "  Sandbox Ready!"
 echo "  • Primary Path: router-2 (10.10.10.12) [Local-Pref: 200]"
 echo "  • Backup Path:  router-3 (10.10.10.13) [Local-Pref: 100]"
+echo "  • Demo HTTP:    http://10.10.10.254:8080/health (lab)"
+echo "                  http://127.0.0.1:${DEMO_APP_PORT:-8088}/health (host)"
 echo "=========================================================="

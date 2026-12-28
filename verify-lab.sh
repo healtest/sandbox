@@ -3,7 +3,9 @@ set -euo pipefail
 
 BGP_TIMEOUT_SEC="${BGP_TIMEOUT_SEC:-30}"
 ROUTE_TIMEOUT_SEC="${ROUTE_TIMEOUT_SEC:-10}"
-SERVICES=("router-1" "router-2" "router-3" "edge-firewall" "sandbox-chaos-agent")
+HTTP_TIMEOUT_SEC="${HTTP_TIMEOUT_SEC:-20}"
+DEMO_APP_PORT="${DEMO_APP_PORT:-8088}"
+SERVICES=("router-1" "router-2" "router-3" "demo-app" "edge-firewall" "sandbox-chaos-agent")
 
 check_bgp_established() {
     local json_input="$1"
@@ -118,12 +120,45 @@ if [[ "$route_ok" != "true" ]]; then
 fi
 echo "  [OK] Route 10.10.10.254/32 active via primary next-hop 10.10.10.12"
 
-echo "[4/4] Verifying ICMP reachability and sandbox-chaos-agent health..."
+echo "[4/4] Verifying ICMP/HTTP reachability and sandbox-chaos-agent health..."
 if ! docker exec sandbox-chaos-agent ping -c 2 -W 2 10.10.10.254 >/dev/null 2>&1; then
     echo "[FAIL] sandbox-chaos-agent cannot ping edge-firewall (10.10.10.254)." >&2
     exit 1
 fi
 echo "  [OK] sandbox-chaos-agent reached 10.10.10.254 via ICMP"
+
+http_ok=false
+elapsed=0
+while (( elapsed < HTTP_TIMEOUT_SEC )); do
+    if docker exec sandbox-chaos-agent timeout 3 bash -c '
+        exec 3<>/dev/tcp/10.10.10.254/8080
+        printf "GET /health HTTP/1.0\r\nHost: 10.10.10.254\r\nConnection: close\r\n\r\n" >&3
+        resp=$(cat <&3)
+        exec 3>&-
+        printf "%s" "$resp" | grep -q "200 OK" && printf "%s" "$resp" | grep -q "\"status\":\"ok\""
+    ' >/dev/null 2>&1; then
+        http_ok=true
+        break
+    fi
+    sleep 1
+    elapsed=$((elapsed + 1))
+done
+
+if [[ "$http_ok" != "true" ]]; then
+    echo "[FAIL] sandbox-chaos-agent could not reach http://10.10.10.254:8080/health within ${HTTP_TIMEOUT_SEC}s." >&2
+    { docker logs --tail 20 edge-firewall 2>&1 || true; } >&2
+    { docker logs --tail 20 demo-app 2>&1 || true; } >&2
+    exit 1
+fi
+echo "  [OK] sandbox-chaos-agent reached http://10.10.10.254:8080/health (HTTP 200)"
+
+if command -v curl >/dev/null 2>&1; then
+    if ! curl -sf --max-time 3 "http://127.0.0.1:${DEMO_APP_PORT}/health" | grep -q '"status":"ok"'; then
+        echo "[FAIL] Host check failed for http://127.0.0.1:${DEMO_APP_PORT}/health." >&2
+        exit 1
+    fi
+    echo "  [OK] Host reached http://127.0.0.1:${DEMO_APP_PORT}/health (HTTP 200)"
+fi
 
 restart_count=$(docker inspect -f '{{.RestartCount}}' sandbox-chaos-agent 2>/dev/null || echo "0")
 agent_logs=$(docker logs --tail 50 sandbox-chaos-agent 2>&1 || true)

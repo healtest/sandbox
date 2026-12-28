@@ -27,7 +27,7 @@ done
 if [[ "$HARD_RESET" == "true" ]]; then
     echo "=== Hard-resetting HealTest Sandbox (recreating containers) ==="
     docker compose down
-    docker compose up -d
+    docker compose up --build -d
     "$DIR/verify-lab.sh"
     exit 0
 fi
