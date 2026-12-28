@@ -11,14 +11,40 @@ permissions:
 
 jobs:
   validate:
-    name: Shellcheck, Compose & Multi-Arch Manifests
+    name: Shellcheck, Demo App, Compose & Multi-Arch Manifests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ./demo-app/go.mod
+
       - name: Run shellcheck on sandbox scripts
         run: shellcheck run-lab.sh verify-lab.sh reset-lab.sh telemetry.sh
+
+      - name: Test and build demo-app Go service
+        working-directory: ./demo-app
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          go vet ./...
+          go test -race ./...
+          go build ./...
+
+      - name: Verify demo-app Dockerfile registries and local build
+        run: |
+          set -euo pipefail
+          while IFS= read -r base; do
+            if ! printf '%s\n' "$base" | grep -Eq '^mirror\.gcr\.io/library/'; then
+              echo "Error: demo-app/Dockerfile base image '$base' must pull from mirror.gcr.io/library/*" >&2
+              exit 1
+            fi
+          done < <(awk '/^FROM[[:space:]]+/ { print $2 }' demo-app/Dockerfile)
+
+          docker build -t sandbox-demo-app-ci ./demo-app
 
       - name: Validate docker compose configuration and registry hygiene
         env:
@@ -32,8 +58,9 @@ jobs:
             exit 1
           fi
 
-          images=$(docker compose config --images | sort -u)
-          echo "Resolved Compose images:"
+          # Extract explicit registry images from docker-compose.yml (locally built demo-app is verified above)
+          images=$(docker compose config | awk '/^[[:space:]]+image:[[:space:]]+/ { print $2 }' | sort -u)
+          echo "Resolved external Compose images:"
           printf '%s\n' "$images"
 
           while IFS= read -r img; do
@@ -49,7 +76,7 @@ jobs:
           HEALTEST_API_KEY: ci-test
         run: |
           set -euo pipefail
-          images=$(docker compose config --images | sort -u)
+          images=$(docker compose config | awk '/^[[:space:]]+image:[[:space:]]+/ { print $2 }' | sort -u)
 
           while IFS= read -r img; do
             [ -z "$img" ] && continue
@@ -66,7 +93,6 @@ jobs:
 
             if ! printf '%s\n' "$manifest" | grep -q 'linux/amd64' || ! printf '%s\n' "$manifest" | grep -q 'linux/arm64'; then
               echo "Error: image $img must publish both linux/amd64 and linux/arm64 manifests" >&2
-              printf '%s\n' "$manifest" >&2
               exit 1
             fi
             echo "  PASS: $img supports linux/amd64 and linux/arm64"
