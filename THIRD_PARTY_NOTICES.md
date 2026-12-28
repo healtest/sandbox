@@ -7,7 +7,8 @@
 | Component | Image Reference | License | Notes |
 | :--- | :--- | :--- | :--- |
 | **FRRouting (FRR)** | `quay.io/frrouting/frr:10.3.1` | GPL-2.0-or-later | Multi-arch (`linux/amd64`, `linux/arm64`) BGP/IS-IS routing daemon |
-| **Alpine Linux** | `mirror.gcr.io/library/alpine:3.21` | MIT (base) / Upstream package licenses | Minimal Linux container with `iptables` and `iproute2` installed at runtime |
+| **Alpine Linux** | `mirror.gcr.io/library/alpine:3.21` | MIT (base) / Upstream package licenses | Minimal Linux container for `edge-firewall` (`iptables`, `iproute2`, `socat`) and `demo-app` runtime |
+| **Go Standard Library** | `mirror.gcr.io/library/golang:bookworm` (builder) | BSD-3-Clause | Zero-dependency stdlib HTTP server built for `demo-app` |
 | **HealTest Chaos Agent** | `ghcr.io/healtest/chaos-agent` | Apache-2.0 | Open-source edge chaos agent (`github.com/HealTest/chaos-agent`) |
 
 ## FRRouting (FRR) GPL-2.0 Container-Only Boundary
@@ -17,7 +18,7 @@
 
 ## Alpine Linux & Runtime Packages
 
-The `edge-firewall` container runs Alpine Linux (`mirror.gcr.io/library/alpine:3.21`) and installs `iptables` and `iproute2` from official Alpine repositories at container startup under their respective upstream open-source licenses (including GPL-2.0 for Linux networking utilities).
+The `edge-firewall` container runs Alpine Linux (`mirror.gcr.io/library/alpine:3.21`) and installs `iptables`, `iproute2`, and `socat` from official Alpine repositories at container startup under their respective upstream open-source licenses (including GPL-2.0 for Linux networking utilities and `socat`).
 
 ## Upstream License References
 

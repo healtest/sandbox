@@ -2,24 +2,25 @@
 
 `HealTest/sandbox` is the standalone MIT-licensed local demo environment for **HealTest**. It provides an isolated `10.10.10.0/24` 3-router FRRouting (FRR) dual-path BGP Docker lab (`lab-network`), a lightweight HTTP echo/health target container, helper scripts, and (optional Phase 2.5) a 1-command local `kind`/`k3s` Kubernetes demo lab.
 
-*(Phase 2 extraction target: lab files move here from `core/sandbox/` via `US-P2-12`–`US-P2-15`, plus optional Kubernetes demo lab `US-P2-40`.)*
+*(Phase 2 lab complete: FRR 3-router BGP lab, helper scripts, `demo-app` HTTP target, guided `README.md`, and `ci-sandbox.yml` are implemented. Optional Phase 2.5: Kubernetes demo lab `US-P2-40`.)*
 
-## Directory Map (Target Phase 2 Layout)
+## Directory Map
 - `LICENSE` — MIT License (preserve untouched).
+- `README.md` — ASCII topology diagram, 3-step quickstart, 3 guided demo walkthroughs, and troubleshooting guide.
 - `THIRD_PARTY_NOTICES.md` — Documents FRRouting GPL-2.0 strict container-only boundary and Alpine/Go notices.
 - `docker-compose.yml` — Isolated `lab-network` (`10.10.10.0/24`) stack:
   - `router-1` (`10.10.10.11`, AS `65001`, loopback `1.1.1.1/32`, `route-map PREFER_PRIMARY` Local-Pref `200` toward `router-2`)
   - `router-2` (`10.10.10.12`, AS `65002`, Primary path advertising `10.10.10.254/32`)
   - `router-3` (`10.10.10.13`, AS `65003`, Backup path advertising `10.10.10.254/32`)
-  - `edge-firewall` (`10.10.10.254`, `mirror.gcr.io/library/alpine`)
-  - `demo-app` (`10.10.10.200:8088`, reachable over BGP path via `10.10.10.254:8080/health`)
+  - `demo-app` (`10.10.10.200:8088`, mapped to `127.0.0.1:${DEMO_APP_PORT:-8088}`, built from `./demo-app`)
+  - `edge-firewall` (`10.10.10.254`, `mirror.gcr.io/library/alpine:3.21` forwarding TCP `:8080` → `10.10.10.200:8088` via `socat`)
   - `sandbox-chaos-agent` (`10.10.10.10`, pulls pre-built `ghcr.io/healtest/chaos-agent:${AGENT_VERSION:-latest}` — never builds `../chaos-agent`)
 - `frr-config/router-{1,2,3}/{daemons,frr.conf,vtysh.conf}` — FRRouting BGP + IS-IS router configurations.
-- `demo-app/` — Minimal pure-Go stdlib multi-arch HTTP `/health` & `/echo` target container.
-- `run-lab.sh`, `verify-lab.sh`, `reset-lab.sh`, `telemetry.sh` — Non-interactive lifecycle and verification scripts.
-- `.env.example` — Documented placeholder env vars (`HEALTEST_C2_URL`, `HEALTEST_API_KEY`, `HEALTEST_AGENT_NAME`, `HEALTEST_TARGET_IP`, `ALLOW_INSECURE_WS`, `AGENT_VERSION`).
+- `demo-app/` — Minimal pure-Go stdlib multi-arch HTTP `/`, `/health` & `/echo?delay_ms=` target container (`main.go`, `main_test.go`, `go.mod`, `Dockerfile` using `mirror.gcr.io/library/*`).
+- `run-lab.sh`, `verify-lab.sh`, `reset-lab.sh`, `telemetry.sh` — Non-interactive lifecycle and verification scripts (including ICMP + HTTP `/health` verification via `10.10.10.254:8080` and `127.0.0.1:8088`).
+- `.env.example` — Documented placeholder env vars (`HEALTEST_C2_URL`, `HEALTEST_API_KEY`, `HEALTEST_AGENT_NAME`, `HEALTEST_TARGET_IP`, `ALLOW_INSECURE_WS`, `CA_CERT_PATH`, `DEMO_APP_PORT`, `AGENT_VERSION`, `FRR_VERSION`).
 - `k8s-kind/` *(Optional Phase 2.5, P2)* — 1-command `kind`/`k3s` local cluster setup, teardown, and 2-replica demo workload.
-- `.github/workflows/ci-sandbox.yml` — `shellcheck`, `docker compose config`, and multi-arch image checks.
+- `.github/workflows/ci-sandbox.yml` — `shellcheck`, `demo-app` Go race tests & Dockerfile registry check, `docker compose config`, and multi-arch manifest checks.
 
 ## Setup, Run & Verification Commands
 - Configure env: `cp .env.example .env` (set `HEALTEST_C2_URL` and `HEALTEST_API_KEY`)
