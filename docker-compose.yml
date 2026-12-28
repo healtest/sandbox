@@ -29,14 +29,35 @@ services:
     volumes:
       - ./frr-config/router-3:/etc/frr
 
+  demo-app:
+    build:
+      context: ./demo-app
+      dockerfile: Dockerfile
+    container_name: demo-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${DEMO_APP_PORT:-8088}:8088"
+    networks:
+      lab-network:
+        ipv4_address: 10.10.10.200
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8088/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 3s
+
   edge-firewall:
     image: mirror.gcr.io/library/alpine:3.21
     container_name: edge-firewall
     privileged: true
+    depends_on:
+      demo-app:
+        condition: service_healthy
     networks:
       lab-network:
         ipv4_address: 10.10.10.254
-    command: sh -c "apk add --no-cache iptables iproute2 && tail -f /dev/null"
+    command: sh -c "apk add --no-cache iptables iproute2 socat && exec socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.10.10.200:8088"
 
   chaos-agent:
     image: ghcr.io/healtest/chaos-agent:${AGENT_VERSION:-latest}
@@ -61,6 +82,7 @@ services:
       - router-1
       - router-2
       - router-3
+      - edge-firewall
 
 networks:
   lab-network:
