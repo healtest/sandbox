@@ -1,0 +1,12 @@
+# Lightweight single-node kind cluster for the HealTest Kubernetes Demo Lab.
+# Maps NodePort 30088 (demo-api Service) to host loopback 127.0.0.1:8089.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: healtest-demo
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30088
+        hostPort: 8089
+        listenAddress: "127.0.0.1"
+        protocol: TCP
