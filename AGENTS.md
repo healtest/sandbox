@@ -2,7 +2,7 @@
 
 `HealTest/sandbox` is the standalone MIT-licensed local demo environment for **HealTest**. It provides an isolated `10.10.10.0/24` 3-router FRRouting (FRR) dual-path BGP Docker lab (`lab-network`), a lightweight HTTP echo/health target container, helper scripts, and (optional Phase 2.5) a 1-command local `kind`/`k3s` Kubernetes demo lab.
 
-*(Phase 2 lab complete: FRR 3-router BGP lab, helper scripts, `demo-app` HTTP target, guided `README.md`, and `ci-sandbox.yml` are implemented. Optional Phase 2.5: Kubernetes demo lab `US-P2-40`.)*
+*(Phase 2 lab complete: FRR 3-router BGP lab, helper scripts, `demo-app` HTTP target, guided `README.md`, `k8s-kind/` local Kubernetes demo lab `US-P2-40`, and `ci-sandbox.yml` are implemented.)*
 
 ## Directory Map
 - `LICENSE` — MIT License (preserve untouched).
@@ -19,8 +19,8 @@
 - `demo-app/` — Minimal pure-Go stdlib multi-arch HTTP `/`, `/health` & `/echo?delay_ms=` target container (`main.go`, `main_test.go`, `go.mod`, `Dockerfile` using `mirror.gcr.io/library/*`).
 - `run-lab.sh`, `verify-lab.sh`, `reset-lab.sh`, `telemetry.sh` — Non-interactive lifecycle and verification scripts (including ICMP + HTTP `/health` verification via `10.10.10.254:8080` and `127.0.0.1:8088`).
 - `.env.example` — Documented placeholder env vars (`HEALTEST_C2_URL`, `HEALTEST_API_KEY`, `HEALTEST_AGENT_NAME`, `HEALTEST_TARGET_IP`, `ALLOW_INSECURE_WS`, `CA_CERT_PATH`, `DEMO_APP_PORT`, `AGENT_VERSION`, `FRR_VERSION`).
-- `k8s-kind/` *(Optional Phase 2.5, P2)* — 1-command `kind`/`k3s` local cluster setup, teardown, and 2-replica demo workload.
-- `.github/workflows/ci-sandbox.yml` — `shellcheck`, `demo-app` Go race tests & Dockerfile registry check, `docker compose config`, and multi-arch manifest checks.
+- `k8s-kind/` — 1-command `kind`/`k3s` local cluster demo lab (`kind-config.yaml`, `manifests/demo-workload.yaml` pulling `mirror.gcr.io/library/nginx:1.27-alpine`, `setup-k8s-lab.sh`, `teardown-k8s-lab.sh`, `.env.example`, `README.md`).
+- `.github/workflows/ci-sandbox.yml` — `shellcheck` (root + `k8s-kind/*.sh`), `k8s-kind/` YAML & registry validation, `demo-app` Go race tests & Dockerfile registry check, `docker compose config`, and multi-arch manifest checks.
 
 ## Setup, Run & Verification Commands
 - Configure env: `cp .env.example .env` (set `HEALTEST_C2_URL` and `HEALTEST_API_KEY`)
@@ -30,8 +30,11 @@
   - `./verify-lab.sh`
   - `./reset-lab.sh` (or `./reset-lab.sh --hard`)
   - `docker compose down`
-- Lint shell scripts: `shellcheck *.sh` *(and `shellcheck k8s-kind/*.sh` once created)*
-- Test demo app *(once created)*: `cd demo-app && go test ./... && go build ./...`
+- Lint shell scripts: `shellcheck *.sh k8s-kind/*.sh`
+- Local Kubernetes demo lab (`kind` default, or `K8S_RUNTIME=k3s`):
+  - `cd k8s-kind && cp .env.example .env && ./setup-k8s-lab.sh`
+  - `cd k8s-kind && ./teardown-k8s-lab.sh`
+- Test demo app: `cd demo-app && go test ./... && go build ./...`
 
 ## Code Style & Conventions
 - Shell scripts MUST use `#!/usr/bin/env bash`, `set -euo pipefail`, quote all variables, pass `shellcheck`, and NEVER use TTY-blocking `docker exec -it` flags so scripts work cleanly in non-interactive shells and CI.
