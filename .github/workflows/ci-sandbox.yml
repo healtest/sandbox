@@ -23,7 +23,31 @@ jobs:
           go-version-file: ./demo-app/go.mod
 
       - name: Run shellcheck on sandbox scripts
-        run: shellcheck run-lab.sh verify-lab.sh reset-lab.sh telemetry.sh
+        run: shellcheck run-lab.sh verify-lab.sh reset-lab.sh telemetry.sh k8s-kind/setup-k8s-lab.sh k8s-kind/teardown-k8s-lab.sh
+
+      - name: Validate k8s-kind manifests and registry hygiene
+        run: |
+          set -euo pipefail
+          python3 -c '
+          import yaml
+          for path in ("k8s-kind/kind-config.yaml", "k8s-kind/manifests/demo-workload.yaml"):
+              with open(path, "r", encoding="utf-8") as f:
+                  docs = [d for d in yaml.safe_load_all(f) if d is not None]
+              assert len(docs) > 0, f"{path} contained no YAML documents"
+              print(f"  [OK] Parsed {len(docs)} YAML document(s) in {path}")
+          '
+
+          k8s_images=$(awk '/^[[:space:]]+image:[[:space:]]+/ { print $2 }' k8s-kind/manifests/demo-workload.yaml | sort -u)
+          if [ -z "$k8s_images" ]; then
+            echo "Error: no container images found in k8s-kind/manifests/demo-workload.yaml" >&2
+            exit 1
+          fi
+          while IFS= read -r img; do
+            if ! printf '%s\n' "$img" | grep -Eq '^(mirror\.gcr\.io/library|ghcr\.io/healtest)/'; then
+              echo "Error: k8s-kind image '$img' must pull from mirror.gcr.io/library/* or ghcr.io/healtest/*" >&2
+              exit 1
+            fi
+          done <<< "$k8s_images"
 
       - name: Test and build demo-app Go service
         working-directory: ./demo-app
@@ -76,7 +100,9 @@ jobs:
           HEALTEST_API_KEY: ci-test
         run: |
           set -euo pipefail
-          images=$(docker compose config | awk '/^[[:space:]]+image:[[:space:]]+/ { print $2 }' | sort -u)
+          compose_images=$(docker compose config | awk '/^[[:space:]]+image:[[:space:]]+/ { print $2 }')
+          k8s_images=$(awk '/^[[:space:]]+image:[[:space:]]+/ { print $2 }' k8s-kind/manifests/demo-workload.yaml)
+          images=$(printf '%s\n%s\n' "$compose_images" "$k8s_images" | awk 'NF' | sort -u)
 
           while IFS= read -r img; do
             [ -z "$img" ] && continue
