@@ -48,6 +48,7 @@ if [[ -n "$default_iface" ]]; then
 fi
 docker exec sandbox-chaos-agent tc qdisc del dev eth0 root 2>/dev/null || true
 docker exec sandbox-chaos-agent iptables -F OUTPUT 2>/dev/null || true
+docker exec sandbox-chaos-agent iptables -t nat -F OUTPUT 2>/dev/null || true
 
 echo "[3/3] Re-verifying baseline BGP convergence and health..."
 "$DIR/verify-lab.sh"

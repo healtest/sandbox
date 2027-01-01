@@ -156,7 +156,7 @@ if [[ -z "$CHART_REF" ]]; then
         require_cmd git
         TEMP_CHART_DIR="$(mktemp -d)"
         echo "  [INFO] Fetching public healtest-agent Helm chart from github.com/HealTest/chaos-agent..."
-        git clone --depth 1 https://github.com/HealTest/chaos-agent.git "$TEMP_CHART_DIR/chaos-agent" >/dev/null 2>&1
+        git clone --quiet --depth 1 https://github.com/HealTest/chaos-agent.git "$TEMP_CHART_DIR/chaos-agent"
         CHART_REF="$TEMP_CHART_DIR/chaos-agent/deploy/helm/healtest-agent"
     fi
 fi

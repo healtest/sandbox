@@ -11,6 +11,21 @@ if [[ ! -f "$DIR/.env" && -z "${HEALTEST_API_KEY:-}" ]]; then
     exit 1
 fi
 
+if [[ -z "${DEMO_APP_PORT:-}" && -f "$DIR/.env" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
+        if [[ "$line" =~ ^[[:space:]]*DEMO_APP_PORT[[:space:]]*=(.*)$ ]]; then
+            val="${BASH_REMATCH[1]}"
+            val="${val#\"}"
+            val="${val%\"}"
+            val="${val#\'}"
+            val="${val%\'}"
+            DEMO_APP_PORT="$val"
+        fi
+    done < "$DIR/.env"
+fi
+DEMO_APP_PORT="${DEMO_APP_PORT:-8088}"
+
 echo "=========================================================="
 echo "  HealTest: Multi-Hop FRRouting Dual-Path Sandbox Demo   "
 echo "=========================================================="
